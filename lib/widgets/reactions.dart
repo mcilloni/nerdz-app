@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,13 +93,90 @@ class ReactionPicture extends StatelessWidget {
   );
 }
 
+/// How long the mouse rests on the bar of a message before a tooltip shows.
+const _tooltipDelay = Duration(milliseconds: 500);
+
+/// The bar of a message, to vote and react: its tooltips wait a little, not to flash as the mouse
+/// goes through it.
+class MessageActions extends StatelessWidget {
+  const new({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TooltipTheme(
+    data: TooltipTheme.of(context).copyWith(waitDuration: _tooltipDelay),
+    child: child,
+  );
+}
+
 /// The reactions to a message, each with how many users added it: a tap adds or removes
-/// the user's, a long press shows who reacted. Nothing when there are none.
-class ReactionBar extends StatelessWidget {
+/// the user's, a long press shows who reacted, and so does the mouse over it. Nothing when there
+/// are none.
+class ReactionBar extends StatefulWidget {
   const new({super.key, required this.target, required this.onChanged});
 
   final ReactionTarget target;
   final VoidCallback onChanged;
+
+  @override
+  State<ReactionBar> createState() => _ReactionBarState();
+}
+
+class _ReactionBarState extends State<ReactionBar> {
+  /// The names in a tooltip; the long press shows them all.
+  static const _maxNames = 10;
+
+  ReactionTarget get target => widget.target;
+  VoidCallback get onChanged => widget.onChanged;
+
+  /// Who reacted, the user aside, and the reactions they were asked for: the messages only come
+  /// with the counts.
+  List<Reaction> _others = const [];
+  String? _asked;
+  Timer? _hover;
+
+  @override
+  void dispose() {
+    _hover?.cancel();
+    super.dispose();
+  }
+
+  /// The reactions of the others: it stays the same when the user adds or removes theirs.
+  String get _current => [
+    target.path,
+    for (final r in target.message.reactions)
+      if (r.count > (r.reacted ? 1 : 0)) '${r.image.name} ${r.count - (r.reacted ? 1 : 0)}',
+  ].join(',');
+
+  /// The mouse rests on a reaction: one request for all of them, before the tooltip shows.
+  void _onEnter() {
+    _hover?.cancel();
+    if (_asked != _current) _hover = Timer(const Duration(milliseconds: 150), _askWho);
+  }
+
+  Future<void> _askWho() async {
+    final asked = _asked = _current;
+    final me = context.read<AppState>().myId;
+    try {
+      final all = await context.read<NerdzApi>().reactions(target.path);
+      if (mounted && _asked == asked) setState(() => _others = all.where((r) => r.user.id != me).toList());
+    } on Object catch (_) {
+      // the name of the reaction is enough; the next time it asks again
+      if (_asked == asked) _asked = null;
+    }
+  }
+
+  String _who(ReactionCount r) {
+    final names = [
+      if (r.reacted) 'You',
+      if (_asked == _current)
+        for (final o in _others)
+          if (o.name == r.image.name) o.user.username,
+    ];
+    final shown = names.take(_maxNames).join(', ');
+    final more = r.count - min(names.length, _maxNames);
+    return [':${r.image.name}:', if (names.isNotEmpty) '$shown${more > 0 ? ' and $more more' : ''}'].join('\n');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,33 +196,42 @@ class ReactionBar extends StatelessWidget {
       selected: r.reacted,
       label: '${r.image.name}, ${r.count}',
       excludeSemantics: true,
-      child: Material(
-        color: r.reacted ? scheme.primary.withValues(alpha: 0.14) : scheme.surfaceContainerHighest,
-        shape: shape,
-        child: InkWell(
-          key: ValueKey('reaction-${r.image.name}'),
-          customBorder: shape,
-          onTap: () => unawaited(react(context, target, r.image, add: !r.reacted, changed: onChanged)),
-          onLongPress: () => unawaited(showReactions(context, target)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 40),
-                  child: ReactionPicture(r.image, size: 16),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '${r.count}',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: r.reacted ? scheme.primary : nc.muted,
+      child: Tooltip(
+        message: _who(r),
+        textAlign: TextAlign.center,
+        constraints: const BoxConstraints(maxWidth: 280),
+        waitDuration: _tooltipDelay,
+        // the long press is of the list of who reacted
+        triggerMode: TooltipTriggerMode.manual,
+        child: Material(
+          color: r.reacted ? scheme.primary.withValues(alpha: 0.14) : scheme.surfaceContainerHighest,
+          shape: shape,
+          child: InkWell(
+            key: ValueKey('reaction-${r.image.name}'),
+            customBorder: shape,
+            onTap: () => unawaited(react(context, target, r.image, add: !r.reacted, changed: onChanged)),
+            onLongPress: () => unawaited(showReactions(context, target)),
+            onHover: (over) => over ? _onEnter() : _hover?.cancel(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 40),
+                    child: ReactionPicture(r.image, size: 16),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Text(
+                    '${r.count}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: r.reacted ? scheme.primary : nc.muted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

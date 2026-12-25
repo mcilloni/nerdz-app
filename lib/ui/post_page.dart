@@ -751,27 +751,28 @@ class _CommentTile extends StatelessWidget {
                   ),
                   MessageView(c.message, selectable: true),
                   ReactionBar(target: ReactionTarget.comment(post, c), onChanged: onReacted),
-                  Row(
-                    children: [
-                      _small(context, Icons.arrow_upward, c.vote == 1, nc.good, () => onVote(1)),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(6),
-                        onTap: () => onMenu('votes'),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                          child: Text(
-                            '${c.rate}',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: c.rate > 0 ? nc.good : (c.rate < 0 ? nc.bad : nc.muted),
+                  MessageActions(
+                    child: Row(
+                      children: [
+                        _small(context, Icons.arrow_upward, c.vote == 1, nc.good, () => onVote(1)),
+                        VotesButton(
+                          load: (api) => api.commentVotes(post, c),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                            child: Text(
+                              '${c.rate}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.rate > 0 ? nc.good : (c.rate < 0 ? nc.bad : nc.muted),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      _small(context, Icons.arrow_downward, c.vote == -1, nc.bad, () => onVote(-1)),
-                      ReactionButton(target: ReactionTarget.comment(post, c), onChanged: onReacted, size: 16),
-                    ],
+                        _small(context, Icons.arrow_downward, c.vote == -1, nc.bad, () => onVote(-1)),
+                        ReactionButton(target: ReactionTarget.comment(post, c), onChanged: onReacted, size: 16),
+                      ],
+                    ),
                   ),
                 ],
               ),

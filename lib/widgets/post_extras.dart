@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nerdz/api/client.dart';
 import 'package:nerdz/api/models.dart';
@@ -30,12 +33,109 @@ Future<void> showVotes(BuildContext context, Future<List<Vote>> Function(NerdzAp
           }
           final list = snap.data!;
           if (list.isEmpty) return const EmptyState(icon: Icons.thumbs_up_down_outlined, message: 'No votes yet');
-          final up = list.where((v) => v.vote > 0).length;
-          return VotesList(votes: list, title: '$up up · ${list.length - up} down');
+          return VotesList(votes: list, title: _votesTitle(list));
         },
       ),
     ),
   );
+}
+
+/// How many voted up and down.
+String _votesTitle(List<Vote> votes) {
+  final up = votes.where((v) => v.vote > 0).length;
+  return '$up up · ${votes.length - up} down';
+}
+
+List<Vote> _upFirst(List<Vote> votes) => [...votes]..sort((a, b) => b.vote.compareTo(a.vote));
+
+Widget _voteIcon(BuildContext context, Vote v, {double? size}) => Icon(
+  v.vote > 0 ? Icons.arrow_upward : Icons.arrow_downward,
+  size: size,
+  color: v.vote > 0 ? context.nc.good : context.nc.bad,
+  semanticLabel: v.vote > 0 ? 'upvote' : 'downvote',
+);
+
+/// The votes of a post or a comment, [child]: it shows who voted, that [load] gets. The mouse
+/// opens a small menu there, a finger the panel of [showVotes].
+class VotesButton extends StatefulWidget {
+  const new({super.key, required this.load, required this.child});
+  final Future<List<Vote>> Function(NerdzApi api) load;
+  final Widget child;
+
+  @override
+  State<VotesButton> createState() => _VotesButtonState();
+}
+
+class _VotesButtonState extends State<VotesButton> {
+  static const _width = 230.0;
+
+  final _menu = MenuController();
+  Future<List<Vote>>? _votes;
+
+  /// What pressed the button; null for the keyboard.
+  PointerDeviceKind? _kind;
+
+  void _open() {
+    final kind = _kind;
+    _kind = null;
+    if (kind == null ? !isDesktop : kind != PointerDeviceKind.mouse && kind != PointerDeviceKind.trackpad) {
+      unawaited(showVotes(context, widget.load));
+      return;
+    }
+    if (_menu.isOpen) {
+      _menu.close();
+      return;
+    }
+    final votes = widget.load(context.read<NerdzApi>());
+    setState(() {
+      _votes = votes;
+    });
+    _menu.open();
+  }
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    controller: _menu,
+    style: const MenuStyle(maximumSize: WidgetStatePropertyAll(Size(_width, 320))),
+    menuChildren: [
+      SizedBox(
+        width: _width,
+        child: FutureBuilder<List<Vote>>(future: _votes, builder: _voters),
+      ),
+    ],
+    child: Listener(
+      onPointerDown: (e) => _kind = e.kind,
+      child: InkWell(borderRadius: BorderRadius.circular(6), onTap: _open, child: widget.child),
+    ),
+  );
+
+  Widget _voters(BuildContext _, AsyncSnapshot<List<Vote>> snap) {
+    final muted = TextStyle(color: context.nc.muted, fontSize: 12.5);
+    Widget line(Widget child) =>
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: child);
+    if (snap.hasError) return line(Text('${snap.error}', style: muted));
+    final votes = snap.data;
+    if (votes == null) {
+      return line(
+        const Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+      );
+    }
+    if (votes.isEmpty) return line(Text('No votes yet', style: muted));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line(Text(_votesTitle(votes), style: muted)),
+        for (final v in _upFirst(votes))
+          MenuItemButton(
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            leadingIcon: Avatar(info: v.user, size: 22),
+            trailingIcon: _voteIcon(context, v, size: 16),
+            onPressed: () => openUser(context, v.user.id),
+            child: Text(v.user.username, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+    );
+  }
 }
 
 /// The voters, the upvotes first.
@@ -46,8 +146,6 @@ class VotesList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final sorted = [...votes]..sort((a, b) => b.vote.compareTo(a.vote));
     return ListView(
       shrinkWrap: true,
       children: [
@@ -55,15 +153,11 @@ class VotesList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
-        for (final v in sorted)
+        for (final v in _upFirst(votes))
           ListTile(
             leading: Avatar(info: v.user, size: 36),
             title: Text(v.user.username),
-            trailing: Icon(
-              v.vote > 0 ? Icons.arrow_upward : Icons.arrow_downward,
-              color: v.vote > 0 ? nc.good : nc.bad,
-              semanticLabel: v.vote > 0 ? 'upvote' : 'downvote',
-            ),
+            trailing: _voteIcon(context, v),
             onTap: () {
               Navigator.of(context).pop();
               openUser(context, v.user.id);

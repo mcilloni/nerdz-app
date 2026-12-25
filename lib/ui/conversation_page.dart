@@ -478,27 +478,29 @@ class _Bubble extends StatelessWidget {
   /// The votes, the button to react and the time.
   Widget _footer(BuildContext context) {
     final nc = context.nc;
-    return Wrap(
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _vote(context, Icons.arrow_upward, 'Upvote', 1, nc.good),
-        Text(
-          '${pm.rate}',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: pm.rate > 0 ? nc.good : (pm.rate < 0 ? nc.bad : nc.muted),
+    return MessageActions(
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _vote(context, Icons.arrow_upward, 'Upvote', 1, nc.good),
+          Text(
+            '${pm.rate}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: pm.rate > 0 ? nc.good : (pm.rate < 0 ? nc.bad : nc.muted),
+            ),
           ),
-        ),
-        _vote(context, Icons.arrow_downward, 'Downvote', -1, nc.bad),
-        ReactionButton(target: target, onChanged: onReacted, size: 15),
-        const SizedBox(width: 6),
-        Text(
-          '${shortTime(pm.time)}${mine && !pm.toRead ? ' · read' : ''}',
-          style: TextStyle(fontSize: 11, color: nc.muted),
-        ),
-      ],
+          _vote(context, Icons.arrow_downward, 'Downvote', -1, nc.bad),
+          ReactionButton(target: target, onChanged: onReacted, size: 15),
+          const SizedBox(width: 6),
+          Text(
+            '${shortTime(pm.time)}${mine && !pm.toRead ? ' · read' : ''}',
+            style: TextStyle(fontSize: 11, color: nc.muted),
+          ),
+        ],
+      ),
     );
   }
 

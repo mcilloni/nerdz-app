@@ -16,7 +16,7 @@ The app covers everything the Minimal template (`tpl/1`) of the website offers, 
   - Vote, bookmark, share, copy the link, open it in the browser.
   - Lurk, lock notifications (author), edit, delete, close and reopen the comments.
   - Who voted, and the history of the edits.
-  - React with the small animations of NERDZ, see who reacted, upload your own images for everyone (with 1000 comments).
+  - React with the small animations of NERDZ, see who reacted (a long press, or the mouse over a reaction), upload your own images for everyone (with 1000 comments).
   - Write on your profile, on someone else's profile, or in a project, in a language, and as news where you can (your profile, or a project you own or are a member of).
   - A BBCode editor with a toolbar and a preview.
 - **Comments**

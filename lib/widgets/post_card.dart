@@ -319,7 +319,7 @@ class _PostCardState extends State<PostCard> with AutomaticKeepAliveClientMixin 
             ),
             ReactionBar(target: ReactionTarget.post(post), onChanged: _reacted),
             const SizedBox(height: 4),
-            _actions(),
+            MessageActions(child: _actions()),
           ],
         ),
       ),
@@ -365,9 +365,8 @@ class _PostCardState extends State<PostCard> with AutomaticKeepAliveClientMixin 
         ),
         Tooltip(
           message: 'Who voted',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => showVotes(context, (api) => api.postVotes(post)),
+          child: VotesButton(
+            load: (api) => api.postVotes(post),
             child: SizedBox(
               width: 28,
               height: 32,

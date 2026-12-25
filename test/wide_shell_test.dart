@@ -32,6 +32,7 @@ import 'package:nerdz/widgets/media_drop.dart';
 import 'package:nerdz/widgets/mouse_back.dart';
 import 'package:nerdz/widgets/page_keys.dart';
 import 'package:nerdz/widgets/post_card.dart';
+import 'package:nerdz/widgets/post_extras.dart';
 import 'package:nerdz/widgets/tour.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -150,6 +151,18 @@ class _FakeApi extends NerdzApi {
 
   @override
   Future<void> voteComment(Post p, Comment c, int vote) async {}
+
+  static final _votes = [
+    Vote(Info.fromJson(_info(3, 'nessuno')), -1),
+    Vote(Info.fromJson(_info(2, 'ada')), 1),
+    Vote(Info.fromJson(_info(4, 'doch')), 1),
+  ];
+
+  @override
+  Future<List<Vote>> postVotes(Post p) async => _votes;
+
+  @override
+  Future<List<Vote>> commentVotes(Post p, Comment c) async => _votes;
 
   @override
   Future<void> votePost(Post p, int vote) async {}
@@ -395,6 +408,53 @@ void main() {
     expect(find.text('comment on 9'), findsOneWidget);
     expect(find.text('half a comment'), findsOneWidget);
   });
+
+  testWidgets('a click on the votes opens a small menu with who voted, a tap the panel', (tester) async {
+    await _start(tester);
+    final votes = find.descendant(of: _card(9), matching: find.byType(VotesButton));
+    await tester.tap(votes, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byType(VotesList), findsNothing);
+    expect(find.text('2 up · 1 down'), findsOneWidget);
+    // the upvotes first
+    final names = [
+      for (final b in tester.widgetList<MenuItemButton>(find.byType(MenuItemButton))) (b.child! as Text).data,
+    ];
+    expect(names, ['ada', 'doch', 'nessuno']);
+    // next to the number
+    final distance = tester.getTopLeft(find.text('2 up · 1 down')) - tester.getBottomLeft(votes);
+    expect(distance.distance, lessThan(60));
+    // again, and it closes
+    await tester.tap(votes, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+    // and with a click elsewhere
+    await tester.tap(votes, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1400, 700), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+    // a voter opens their profile, in a column
+    await tester.tap(votes, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.widgetWithText(MenuItemButton, 'doch'));
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(find.byType(ProfilePage), findsOneWidget);
+    await _tap(tester, votes);
+    expect(find.byType(VotesList), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('the votes of a comment have the menu too', (tester) async {
+    await _start(tester);
+    await _tap(tester, find.descendant(of: _card(9), matching: find.byIcon(Icons.chat_bubble_outline)));
+    final votes = find.descendant(
+      of: find.ancestor(of: find.text('comment on 9'), matching: find.byType(PostPage)),
+      matching: find.byType(VotesButton),
+    );
+    await tester.tap(votes.last, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('2 up · 1 down'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('Home looks for new posts at once', (tester) async {
     final api = await _start(tester);

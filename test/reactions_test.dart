@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -163,6 +164,58 @@ void main() {
       'PUT /media/reactions/cat',
       'DELETE /media/reactions/cat',
     ]);
+  });
+
+  testWidgets('the mouse over a reaction shows who added it, with one request', (tester) async {
+    final (api, requests) = await _api();
+    await _pump(tester, api, _post());
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    Future<void> over(String name) async {
+      await mouse.moveTo(tester.getCenter(find.byKey(ValueKey('reaction-$name'))));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+
+    Iterable<String> asked() => requests.where((r) => r == 'GET /users/1/posts/4/reactions');
+    expect(asked(), isEmpty);
+    await over('heart');
+    expect(find.text(':heart:\nYou, mitchell'), findsOneWidget);
+    // the user removes theirs, still over it
+    await tester.tap(find.byKey(const ValueKey('reaction-heart')));
+    await tester.pumpAndSettle();
+    await over('joy');
+    await over('heart');
+    expect(find.text(':heart:\nmitchell'), findsOneWidget);
+    expect(asked(), hasLength(1));
+  });
+
+  testWidgets('the tooltips of the bar wait a little', (tester) async {
+    final (api, _) = await _api();
+    await _pump(tester, api, _post());
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(find.byIcon(Icons.arrow_upward)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Upvote'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Upvote'), findsOneWidget);
+  });
+
+  testWidgets('without the names the mouse shows the name of the reaction', (tester) async {
+    final (api, _) = await _api(refused: '/reactions');
+    await _pump(tester, api, _post());
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(find.byKey(const ValueKey('reaction-joy'))));
+    addTearDown(mouse.removePointer);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(':joy:'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a tap adds or removes; a refusal puts it back', (tester) async {
