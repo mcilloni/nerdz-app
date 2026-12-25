@@ -212,6 +212,8 @@ Losing the APK key means users must uninstall the app to update it; losing the r
 
 ### Linux
 
+The easiest way to install it is [Flatpak](#flatpak), which also updates it: `flatpak install https://flatpak.nerdz.eu/eu.nerdz.app.flatpakref`.
+
 On every `vX.Y.Z` tag the `linux` job of the release workflow builds the app on Ubuntu 22.04, so it runs on glibc 2.34 and newer (Ubuntu 22.04, Debian 12, Fedora 35 and later), and attaches `nerdz-X.Y.Z-linux-x64.tar.gz` to the GitHub release. To install it for the current user, in `~/.local`, with a menu entry:
 
 ```sh
@@ -221,6 +223,30 @@ tar xf nerdz-X.Y.Z-linux-x64.tar.gz && nerdz/install.sh
 The window has a title bar of its own, in the colours of the app; Settings → System title bar goes back to the one of the desktop (kept in `~/.config/eu.nerdz.app/window.ini`, with the size of the window, and read when the app starts: a bar offers to restart it).
 
 The app needs GTK 3, WebKitGTK 4.1 (the login page), GStreamer with its "good" plugins (the videos: `gstreamer1.0-plugins-good`; the ones of other hosts need `gstreamer1.0-libav` too, or they open in the browser), the Noto Color Emoji font (the emojis: `fonts-noto-color-emoji`) and a keyring that implements the Secret Service (GNOME Keyring, KWallet, KeePassXC), where it keeps the login. `tool/linux-package.sh` builds the same tarball locally; building needs `clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev` (Debian/Ubuntu names).
+
+### Flatpak
+
+**flatpak.nerdz.eu** is our own Flatpak repository, for x86_64; the page there says how to add it. After the `linux` job, on every `vX.Y.Z` tag, the `flatpak` job of the release workflow packs the tarball of the GitHub release (the same files, nothing is compiled again) with `tool/flatpak-repo.sh`, signs the repository and uploads it with rsync to `~/nerdz/flatpak` on the server, which nginx serves. The repository holds the latest version.
+
+- `linux/flatpak/eu.nerdz.app.yml` is the manifest: the GNOME runtime, which has all the app needs (WebKitGTK, GStreamer with the decoders of the videos, the emojis), and the permissions of the sandbox. The app cannot read the files of the user: it gets the ones chosen in the file dialog. When the runtime reaches its end of life, change its version there and in the image of `tool/flatpak-repo.sh`.
+- `linux/flatpak/eu.nerdz.app.metainfo.xml` is what the software centers show; the changelog of the version is added to it.
+- `linux/flatpak/index.html` is the page of flatpak.nerdz.eu.
+
+In the sandbox the preferences are in `~/.var/app/eu.nerdz.app/config` instead of `~/.config`.
+
+```sh
+FLATPAK_GPG_KEY=~/nerdz-flatpak-repo.asc tool/flatpak-repo.sh OUT_DIR nerdz-X.Y.Z-linux-x64.tar.gz   # needs Docker
+```
+
+To publish the version of a tag again: Actions → Release → Run workflow, with the tag and the job `flatpak`.
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `FLATPAK_REPO_GPG_KEY` | secret | the GPG key that signs the repository, armored, without a passphrase |
+| `FLATPAK_DEPLOY_SSH_KEY` | secret | the SSH key that may only rsync into `~/nerdz/flatpak` (`rrsync` in `authorized_keys`) |
+| `FDROID_DEPLOY_TARGET`, `FDROID_DEPLOY_KNOWN_HOSTS` | variables | the server, the same as F-Droid's |
+
+Losing the GPG key means users must remove the repository and add it again: keep it backed up.
 
 ## Code
 
@@ -232,6 +258,7 @@ The app needs GTK 3, WebKitGTK 4.1 (the login page), GStreamer with its "good" p
 | `lib/state/` | session (`app_state.dart`), live and system notifications (`notification_center.dart`), the columns of the wide layout (`deck.dart`) and what each shows (`page_spec.dart`), push (`push.dart` through FCM, `push_unifiedpush.dart` through UnifiedPush in the F-Droid build, `push_device.dart` what they share) |
 | `lib/widgets/` | message renderer, post card, post list, BBCode editor, avatar |
 | `lib/ui/` | the pages; `shell.dart` picks the layout, `wide_shell.dart` is the one with the columns |
+| `linux/flatpak/` | the Flatpak: manifest, metainfo, page of the repository |
 | `dev/` | the local NERDZ stack |
 
 ## License

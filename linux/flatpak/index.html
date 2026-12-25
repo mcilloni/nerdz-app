@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NERDZ for Linux</title>
+<link rel="icon" href="/icon.png">
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --text: #16181d; --code: #f0f2f5; --link: #1f5fd0; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #171a20; --text: #e7e9ee; --code: #2a2f38; --link: #6aa3ff; } }
+  body { background: var(--bg); color: var(--text); font: 1rem/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2rem 1rem; }
+  img { border-radius: 1rem; }
+  a { color: var(--link); }
+  pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+  code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<img src="/icon.png" alt="" width="96" height="96">
+<h1>NERDZ for Linux</h1>
+<p>The Flatpak repository of the <a href="https://www.nerdz.eu">NERDZ</a> app, version @VERSION@, for 64-bit PCs (x86_64). The updates arrive with the ones of your other Flatpak apps.</p>
+<p><a href="flatpak+https://flatpak.nerdz.eu/eu.nerdz.app.flatpakref">Install it with your software center</a>, or from a terminal:</p>
+<pre><code>flatpak install https://flatpak.nerdz.eu/eu.nerdz.app.flatpakref</code></pre>
+<p>If Flatpak is not on your computer yet, <a href="https://flatpak.org/setup/">set it up</a> first.</p>
+<h2>Only the repository</h2>
+<pre><code>flatpak remote-add --if-not-exists nerdz https://flatpak.nerdz.eu/nerdz.flatpakrepo
+flatpak install nerdz eu.nerdz.app</code></pre>
+<p>The repository is signed with the key <code>@FINGERPRINT@</code>.</p>
+<p>The app is free software: <a href="https://github.com/nerdzeu/nerdz-app">its source code</a>.</p>
+</body>
+</html>

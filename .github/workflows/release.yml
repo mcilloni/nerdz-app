@@ -4,12 +4,14 @@ name: Release
 # account is configured, upload it to the closed testing track. See "Releasing to Google Play"
 # in the README for the secrets and variables. The F-Droid flavour goes to the repository of
 # fdroid.nerdz.eu ("F-Droid" in the README). The Linux app is attached to the GitHub release of
-# the tag ("Linux" in the README). The iOS app is built too, unsigned, to check that it still
+# the tag ("Linux" in the README), and goes to the Flatpak repository of flatpak.nerdz.eu
+# ("Flatpak" in the README). The iOS app is built too, unsigned, to check that it still
 # builds.
 #
 # Run by hand (Actions > Release > Run workflow) with a tag, it runs again only one job of that
 # tag, to publish a release whose job failed: F-Droid, with the code of the tag and the tools
-# (tool/) of the branch it runs from, or Linux, with the steps of the branch.
+# (tool/) of the branch it runs from, Linux, with the steps of the branch, or Flatpak, with the
+# Linux package of the GitHub release of the tag and the tools of the branch.
 on:
   push:
     tags: ['v*.*.*']
@@ -21,7 +23,7 @@ on:
       job:
         description: What to publish again
         type: choice
-        options: [fdroid, linux]
+        options: [fdroid, linux, flatpak]
         default: fdroid
 
 concurrency:
@@ -222,6 +224,69 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: tool/github-release.sh "$TAG" build/linux/nerdz-*-linux-x64.tar.gz
+
+  flatpak:
+    name: Flatpak repository (flatpak.nerdz.eu)
+    # the package that the linux job attached to the GitHub release; run by hand, the one of the tag
+    needs: linux
+    if: >-
+      !cancelled() && ((github.event_name == 'push' && needs.linux.result == 'success')
+      || inputs.job == 'flatpak')
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      # run by hand: the tools of the branch, the rest (version, changelog) of the tag
+      - name: Tools of ${{ github.ref_name }}
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $TAG" >&2; exit 1; }
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git checkout "$GITHUB_SHA" -- tool/ linux/flatpak/
+
+      - name: Version of pubspec.yaml
+        run: tool/version.sh --check "${TAG#v}"
+
+      - name: Keys
+        env:
+          REPO_GPG_KEY: ${{ secrets.FLATPAK_REPO_GPG_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.FLATPAK_DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.FDROID_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          printf '%s\n' "$REPO_GPG_KEY" > "$RUNNER_TEMP/flatpak-repo.asc"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/flatpak-deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/flatpak-known-hosts"
+
+      - name: Linux package of the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --pattern "nerdz-${TAG#v}-linux-x64.tar.gz" --dir "$RUNNER_TEMP"
+
+      - name: Repository, signed
+        env:
+          FLATPAK_GPG_KEY: ${{ runner.temp }}/flatpak-repo.asc
+        run: tool/flatpak-repo.sh "$RUNNER_TEMP/flatpak-site" "$RUNNER_TEMP/nerdz-${TAG#v}-linux-x64.tar.gz"
+
+      # The key may only rsync into ~/nerdz/flatpak of the server (rrsync), which nginx serves. The
+      # new objects arrive first, then the summary that names them; the old ones are deleted last.
+      # The files are made readable by all: nginx runs as another user.
+      - name: Upload to flatpak.nerdz.eu
+        env:
+          TARGET: ${{ vars.FDROID_DEPLOY_TARGET }}
+        run: |
+          upload() {
+            rsync -rt --perms --chmod=D755,F644 "$@" \
+              -e "ssh -i $RUNNER_TEMP/flatpak-deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/flatpak-known-hosts -o StrictHostKeyChecking=yes" \
+              "$RUNNER_TEMP/flatpak-site/" "$TARGET:./"
+          }
+          upload --exclude='/repo/summary*'
+          upload --delete-after --delay-updates
 
   ios:
     name: iOS build (no signing)
