@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What the software centers show. tool/flatpak-repo.sh fills in @TAG@ and @RELEASE@ (the
+     version, its date and its changelog). -->
+<component type="desktop-application">
+  <id>eu.nerdz.app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>NERDZ</name>
+  <summary>A community for people who love technology</summary>
+  <developer id="eu.nerdz">
+    <name>NERDZ</name>
+  </developer>
+  <description>
+    <p>NERDZ is a community for people who love technology: part forum, part social network. This is its official app: everything the website offers, on your desktop.</p>
+    <ul>
+      <li>Home feed: everything, the people and projects you follow, or the posts in your language</li>
+      <li>Posts and comments with the BBCode of NERDZ: quotes, spoilers, code, images and videos</li>
+      <li>Columns: keep profiles, projects, posts and conversations open side by side</li>
+      <li>Private messages with live chat</li>
+      <li>Notifications while the app is open</li>
+      <li>Search for posts, people and projects</li>
+    </ul>
+    <p>You log in with your NERDZ account on the NERDZ website: the app never sees your password.</p>
+  </description>
+  <launchable type="desktop-id">eu.nerdz.app.desktop</launchable>
+  <provides>
+    <binary>nerdz</binary>
+  </provides>
+  <url type="homepage">https://www.nerdz.eu</url>
+  <url type="bugtracker">https://github.com/nerdzeu/nerdz-app/issues</url>
+  <url type="vcs-browser">https://github.com/nerdzeu/nerdz-app</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The home and the columns</caption>
+      <image>https://raw.githubusercontent.com/nerdzeu/nerdz-app/@TAG@/assets/tour/home.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>The private messages</caption>
+      <image>https://raw.githubusercontent.com/nerdzeu/nerdz-app/@TAG@/assets/tour/messages.webp</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-info">moderate</content_attribute>
+  </content_rating>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+@RELEASE@
+  </releases>
+</component>

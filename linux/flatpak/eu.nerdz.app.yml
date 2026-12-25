@@ -1,0 +1,50 @@
+# The Flatpak of the app, in the repository of flatpak.nerdz.eu. tool/flatpak-repo.sh builds it.
+#
+# It packs the bundle of the GitHub release (tool/linux-package.sh), the same files: nothing is
+# compiled here. nerdz/ (the bundle) and the metainfo file are put next to this manifest by the
+# script.
+id: eu.nerdz.app
+# GNOME, not freedesktop: it has WebKitGTK 4.1, for the login page. GStreamer with the decoders of
+# the videos (codecs-extra) and the Noto Color Emoji font are in the runtime too.
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: nerdz
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # the sound of the videos
+  - --socket=pulseaudio
+  - --talk-name=org.freedesktop.Notifications
+  # the keyring with the login (lib/api/keyring.dart)
+  - --talk-name=org.freedesktop.secrets
+  # no access to the files of the user: file_picker asks the portal of the desktop, which gives the
+  # app only the chosen ones
+
+build-options:
+  # the files stay the ones of the GitHub release
+  strip: false
+  no-debuginfo: true
+
+modules:
+  - name: nerdz
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/nerdz /app/bin
+      - cp -R nerdz lib data /app/nerdz/
+      - ln -s ../nerdz/nerdz /app/bin/nerdz
+      - install -Dm644 eu.nerdz.app.desktop -t /app/share/applications/
+      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/eu.nerdz.app.png
+      - install -Dm644 eu.nerdz.app.png /app/share/icons/hicolor/192x192/apps/eu.nerdz.app.png
+      - install -Dm644 eu.nerdz.app.metainfo.xml -t /app/share/metainfo/
+    sources:
+      - type: dir
+        path: nerdz
+      - type: file
+        path: icon-512.png
+      - type: file
+        path: eu.nerdz.app.metainfo.xml
