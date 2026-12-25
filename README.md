@@ -8,7 +8,7 @@ Users log in with their NERDZ account through OAuth2: the app opens the NERDZ au
 
 The app covers everything the Minimal template (`tpl/1`) of the website offers, and its settings. Changing the username, the e-mail address or the password, deleting the account and managing OAuth2 applications stay on the website.
 
-- **Home feed**: everything, following, or by language (Italiano, English); infinite scroll and pull to refresh.
+- **Home feed**: everything, following, or by language (Italiano, English); infinite scroll and pull to refresh. While the app is on screen it looks for new posts every minute: they appear at the top, or behind a button when you are reading further down or writing. A tap on Home looks for them at once, and one on the logo loads the home again, as on the website.
 - **Posts**
   - Full BBCode rendering: bold, italic, underline, strike, links, images, videos, code with syntax highlighting and a copy button, quotes, spoilers, lists, alignment, `[user]`, `[project]`, `#hashtags`; long posts collapse.
   - The videos uploaded to NERDZ play in the app on Android and Linux, in the browser on the other systems (they are WebM). In the wide layout they play inside the post, or in a window.

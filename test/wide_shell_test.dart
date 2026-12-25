@@ -94,8 +94,13 @@ class _FakeApi extends NerdzApi {
   });
 
   @override
-  Future<List<Post>> home({Post? older, bool following = false, String? lang, int n = 20}) async =>
-      older == null ? [for (var i = 9; i > 0; i--) _post(i)] : [];
+  Future<List<Post>> home({Post? older, bool following = false, String? lang, int n = 20}) async => older == null
+      ? [for (var i = newest; i > max(0, newest - 9); i--) _post(i)..comments = i == 9 ? commentsOf9 : 1]
+      : [];
+
+  /// The last post of the home, and the comments of the post 9.
+  int newest = 9;
+  int commentsOf9 = 1;
 
   @override
   Future<List<Post>> boardPosts(BoardType type, int id, {Post? older, int n = 20}) async =>
@@ -327,7 +332,105 @@ Future<void> _doubleTap(WidgetTester tester, Finder f) async {
 FontStyle? _titleStyle(WidgetTester tester, String title) =>
     tester.renderObject<RenderParagraph>(find.text(title)).text.style?.fontStyle;
 
+/// The home looks for new posts every minute.
+Future<void> _minute(WidgetTester tester) async {
+  await tester.pump(const Duration(minutes: 1));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  for (final size in [_wide, _narrow]) {
+    testWidgets('new posts appear by themselves at the top of the home (${size.width.toInt()})', (tester) async {
+      final api = await _start(tester, size: size);
+      api
+        ..newest = 11
+        ..commentsOf9 = 42;
+      expect(find.text('text of post 11'), findsNothing);
+      await _minute(tester);
+      expect(find.text('text of post 11'), findsOneWidget);
+      expect(find.textContaining('new post'), findsNothing);
+      final y = [
+        for (final i in [11, 10, 9]) tester.getTopLeft(find.text('text of post $i')).dy,
+      ];
+      expect(y, [...y]..sort());
+      expect(find.descendant(of: _card(9), matching: find.text('42')), findsOneWidget);
+    });
+  }
+
+  testWidgets('further down the new posts wait for the user, who does not lose the place', (tester) async {
+    final api = await _start(tester, size: const Size(1500, 500));
+    final list = tester.state<ScrollableState>(find.ancestor(of: _card(9), matching: find.byType(Scrollable)).first);
+    list.position.jumpTo(400);
+    await tester.pumpAndSettle();
+    api.newest = 11;
+    await _minute(tester);
+    expect(list.position.pixels, 400);
+    expect(find.text('text of post 11'), findsNothing);
+    await _tap(tester, find.text('2 new posts'));
+    expect(list.position.pixels, 0);
+    expect(find.text('text of post 11'), findsOneWidget);
+    expect(find.text('2 new posts'), findsNothing);
+  });
+
+  testWidgets('after a long time the home starts again from the new posts', (tester) async {
+    final api = await _start(tester);
+    api.newest = 60;
+    await _minute(tester);
+    expect(find.text('text of post 60'), findsOneWidget);
+    expect(find.text('text of post 9'), findsNothing);
+  });
+
+  testWidgets('new posts wait while the user writes, and the comments below a post stay open', (tester) async {
+    final api = await _start(tester);
+    await _tap(tester, find.descendant(of: _card(9), matching: find.byIcon(Icons.chat_bubble_outline)));
+    expect(find.text('comment on 9'), findsOneWidget);
+    final field = find.descendant(of: _card(9), matching: find.byType(TextField));
+    await tester.tap(field);
+    await tester.enterText(field, 'half a comment');
+    api.newest = 10;
+    await _minute(tester);
+    expect(find.text('text of post 10'), findsNothing);
+    await _tap(tester, find.text('1 new post'));
+    expect(find.text('text of post 10'), findsOneWidget);
+    expect(find.text('comment on 9'), findsOneWidget);
+    expect(find.text('half a comment'), findsOneWidget);
+  });
+
+  testWidgets('Home looks for new posts at once', (tester) async {
+    final api = await _start(tester);
+    api.newest = 10;
+    await _tap(tester, find.byIcon(Icons.home));
+    expect(find.text('text of post 10'), findsOneWidget);
+  });
+
+  testWidgets('the logo loads the home again, from the top', (tester) async {
+    final api = await _start(tester, size: const Size(1500, 500));
+    final list = tester.state<ScrollableState>(find.ancestor(of: _card(9), matching: find.byType(Scrollable)).first);
+    list.position.jumpTo(400);
+    await tester.pumpAndSettle();
+    // the last one was deleted
+    api.newest = 8;
+    await _tap(tester, find.byType(NerdzLogo));
+    expect(list.position.pixels, 0);
+    expect(find.text('text of post 8'), findsOneWidget);
+    expect(find.text('text of post 9'), findsNothing);
+  });
+
+  testWidgets('hidden, the app does not look for new posts; it does when it is back', (tester) async {
+    final api = await _start(tester);
+    void state(AppLifecycleState s) => tester.binding.handleAppLifecycleStateChanged(s);
+    addTearDown(() => state(AppLifecycleState.resumed));
+    state(AppLifecycleState.inactive);
+    state(AppLifecycleState.hidden);
+    api.newest = 10;
+    await tester.pump(const Duration(minutes: 5));
+    state(AppLifecycleState.inactive);
+    expect(find.text('text of post 10', skipOffstage: false), findsNothing);
+    state(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('text of post 10'), findsOneWidget);
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     rootRoutes.routes.clear();

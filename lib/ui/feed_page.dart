@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:nerdz/api/client.dart';
 import 'package:nerdz/api/models.dart';
 import 'package:nerdz/nav.dart';
 import 'package:nerdz/state/deck.dart';
+import 'package:nerdz/state/notification_center.dart';
 import 'package:nerdz/ui/composer_page.dart';
 import 'package:nerdz/widgets/logo.dart';
 import 'package:nerdz/widgets/media_upload.dart';
@@ -21,7 +24,11 @@ class FeedPage extends StatefulWidget {
   State<FeedPage> createState() => _FeedPageState();
 }
 
-class _FeedPageState extends State<FeedPage> {
+class _FeedPageState extends State<FeedPage> with WidgetsBindingObserver {
+  /// The API tells of the notifications as they come, not of the new posts: they are asked for.
+  static const _every = Duration(minutes: 1);
+  Timer? _checks;
+
   FeedFilter _filter = FeedFilter.all;
   late final PostListController _list = widget.controller;
 
@@ -29,7 +36,28 @@ class _FeedPageState extends State<FeedPage> {
   final _draft = DraftController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checks = Timer.periodic(_every, (_) => _list.check());
+  }
+
+  /// Not while the app is hidden; at once when it is back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!NotificationCenter.isVisible(state)) {
+      _checks?.cancel();
+      _checks = null;
+    } else if (_checks == null) {
+      _checks = Timer.periodic(_every, (_) => _list.check());
+      unawaited(_list.check());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _checks?.cancel();
     _draft.dispose();
     super.dispose();
   }
@@ -57,9 +85,13 @@ class _FeedPageState extends State<FeedPage> {
       FeedFilter.italian: 'Italiano',
       FeedFilter.english: 'English',
     };
-    final logo = GestureDetector(
-      onTap: _list.scrollToTop,
-      child: const NerdzLogo(style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+    // as on the website, it loads the home again
+    final logo = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: _list.reload,
+        child: const NerdzLogo(style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+      ),
     );
     final filters = ListView(
       scrollDirection: Axis.horizontal,

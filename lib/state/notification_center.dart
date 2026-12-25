@@ -547,8 +547,7 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
     if (online) ...['nerdz.online', if (mobile) 'nerdz.mobile' else 'nerdz.desktop'],
   ];
 
-  /// Whether the app counts as on screen, for the online status.
-  @visibleForTesting
+  /// Whether the app counts as on screen: for the online status, and the new posts of the home.
   static bool isVisible(AppLifecycleState state) =>
       state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
